@@ -480,6 +480,9 @@ function M.show()
       if opts.height < text:height() then
         keys[#keys + 1] = { key = Config.keys.scroll_down .. "/" .. Config.keys.scroll_up, desc = "scroll" }
       end
+      if Config.keys.picker then
+        keys[#keys + 1] = { key = Config.keys.picker, desc = "search" }
+      end
       local help = Text.new()
       for k, key in ipairs(keys) do
         help:append(M.replace("key", Util.norm(key.key)), "WhichKey"):append(" " .. key.desc, "WhichKeySeparator")
