@@ -264,25 +264,18 @@ function M.expand(root, node, expand, filter, ret)
   return ret
 end
 
-function M.show()
-  local state = State.state
-  if not (state and state.show and state.node:is_group()) then
-    M.hide()
-    return
-  end
-  local text = Text.new()
-
-  ---@type wk.Node[]
-  local children = state.node:children()
-
-  if state.filter.global == false and state.filter.expand == nil then
-    state.filter.expand = true
-  end
+--- Build the display items for a given root node and filter options.
+---@param root wk.Node
+---@param filter_opts? wk.Filter
+---@return wk.Item[]
+function M.build_items(root, filter_opts)
+  filter_opts = filter_opts or {}
+  local children = root:children()
 
   ---@param node wk.Node
   local function filter(node)
-    local l = state.filter["local"] ~= false
-    local g = state.filter.global ~= false
+    local l = filter_opts["local"] ~= false
+    local g = filter_opts.global ~= false
     if not g and not l then
       return false
     end
@@ -294,11 +287,11 @@ function M.show()
   end
 
   ---@param node wk.Node
-  local function expand(node)
+  local function expand_fn(node)
     if node:is_plugin() then
       return false
     end
-    if state.filter.expand then
+    if filter_opts.expand then
       return true
     end
     if node:can_expand() then
@@ -314,10 +307,50 @@ function M.show()
   ---@type wk.Item[]
   local items = {}
   for _, node in ipairs(children) do
-    vim.list_extend(items, M.expand(state.node, node, expand, filter))
+    vim.list_extend(items, M.expand(root, node, expand_fn, filter))
+  end
+  M.sort(items)
+  return items
+end
+
+--- Get display items for the current which-key state.
+---@param state wk.State
+---@return wk.Item[]
+function M.get_items(state)
+  if not (state and state.node:is_group()) then
+    return {}
+  end
+  local filter_opts = vim.deepcopy(state.filter or {})
+  if filter_opts.global == false and filter_opts.expand == nil then
+    filter_opts.expand = true
+  end
+  return M.build_items(state.node, filter_opts)
+end
+
+--- Get display items for an arbitrary node (used for recursive picker navigation).
+---@param node wk.Node
+---@return wk.Item[]
+function M.get_items_for_node(node)
+  if not node:is_group() then
+    return {}
+  end
+  return M.build_items(node, {})
+end
+
+function M.show()
+  local state = State.state
+  if not (state and state.show and state.node:is_group()) then
+    M.hide()
+    return
+  end
+  local text = Text.new()
+
+  local filter_opts = vim.deepcopy(state.filter or {})
+  if filter_opts.global == false and filter_opts.expand == nil then
+    filter_opts.expand = true
   end
 
-  M.sort(items)
+  local items = M.build_items(state.node, filter_opts)
 
   ---@type wk.Col[]
   local cols = {

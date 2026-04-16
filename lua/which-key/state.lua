@@ -210,6 +210,20 @@ function M.check(state, key)
   elseif View.valid() and key == Config.keys.scroll_up then
     View.scroll(true)
     return state.node
+  elseif View.valid() and Config.keys.picker and key == Config.keys.picker then
+    if type(Config.picker) == "function" then
+      local items = View.get_items(state)
+      local s_node = state.node
+      local s_mode = state.mode.mode
+      vim.schedule(function()
+        Config.picker({
+          node = s_node,
+          items = items,
+          mode = s_mode,
+        })
+      end)
+    end
+    return
   end
   M.execute(state, key, node)
 end

@@ -82,7 +82,12 @@ local defaults = {
   keys = {
     scroll_down = "<c-d>", -- binding to scroll down inside the popup
     scroll_up = "<c-u>", -- binding to scroll up inside the popup
+    picker = false, -- binding to open items in a fuzzy picker (disabled by default)
   },
+  --- Callback invoked when `keys.picker` is pressed inside the popup.
+  --- Receives `{node, items, mode}`.  Set to a function to enable.
+  ---@type false|fun(data: {node: wk.Node, items: wk.Item[], mode: string})
+  picker = false,
   ---@type (string|wk.Sorter)[]
   --- Mappings are sorted using configured sorters and natural sort of the keys
   --- Available sorters:
@@ -242,7 +247,9 @@ function M.setup(opts)
     end
 
     for k, v in pairs(M.options.keys) do
-      M.options.keys[k] = Util.norm(v)
+      if v then
+        M.options.keys[k] = Util.norm(v)
+      end
     end
 
     if M.options.debug then
