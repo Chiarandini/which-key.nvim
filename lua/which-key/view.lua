@@ -455,7 +455,7 @@ function M.show()
 
   opts.width = opts.width - bw
   opts.height = opts.height - bw
-  M.check_overlap(opts)
+  M.check_overlap(opts, bw)
 
   M.view = M.view or Win.new(opts)
   M.view:show(opts)
@@ -518,13 +518,23 @@ function M.show()
 end
 
 ---@param opts wk.Win.opts
-function M.check_overlap(opts)
+---@param bw number border width, 2 when the window is bordered
+function M.check_overlap(opts, bw)
   if Config.win.no_overlap == false then
     return
   end
+  bw = bw or 0
   local row, col = vim.fn.screenrow(), vim.fn.screencol()
-  local overlaps = (row >= opts.row and row <= opts.row + opts.height)
-    and (col >= opts.col and col <= opts.col + opts.width)
+  -- `opts.row`/`opts.col` are the 0-based top-left of the *outer* window
+  -- while `opts.height`/`opts.width` have already had the border
+  -- subtracted, and screenrow()/screencol() are 1-based. Comparing them
+  -- directly is off by the border on both edges: it counts the row above
+  -- the top border as an overlap, and misses the last content row and the
+  -- bottom border. A cursor sitting on the border still shows through the
+  -- window, because the terminal draws its cursor over whatever is there.
+  local top, bottom = opts.row + 1, opts.row + opts.height + bw
+  local left, right = opts.col + 1, opts.col + opts.width + bw
+  local overlaps = (row >= top and row <= bottom) and (col >= left and col <= right)
   -- dd(overlaps and "overlaps" or "no overlap", {
   --   editor = { lines = vim.o.lines, columns = vim.o.columns },
   --   cursor = { col = col, row = row },
@@ -532,8 +542,12 @@ function M.check_overlap(opts)
   --   overlaps = overlaps,
   -- })
   if overlaps then
+    -- Drop below the cursor. `row` is 1-based and `opts.row` is 0-based, so
+    -- this puts the top border one clear row under it. The height clamp has
+    -- to leave space for the border and the command line, or the window is
+    -- pushed back up over the cursor it just moved off.
     opts.row = row + 1
-    opts.height = math.max(vim.o.lines - opts.row, 4)
+    opts.height = math.max(vim.o.lines - opts.row - bw - vim.o.cmdheight, 4)
   end
 end
 
